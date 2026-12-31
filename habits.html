@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>每日打卡</title>
+<meta name="claude:search" content="苹果风格的习惯打卡网页。可以添加任意数量的习惯并分组，每天点一下完成，零点自动进入新的一天。日历页按月或按年查看打卡记录，也可只看某一个习惯。">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fg:#000;--sub:#8a8a8e;--line:#e5e5ea;--fill:#e9e9eb;--tint:#007aff;--red:#ff3b30}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#fff;--sub:#8e8e93;--line:#38383a;--fill:#2c2c2e;--tint:#0a84ff;--red:#ff453a}}
+:root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--fg:#fff;--sub:#8e8e93;--line:#38383a;--fill:#2c2c2e;--tint:#0a84ff;--red:#ff453a}
+:root[data-theme=light]{--bg:#f2f2f7;--card:#fff;--fg:#000;--sub:#8a8a8e;--line:#e5e5ea;--fill:#e9e9eb;--tint:#007aff;--red:#ff3b30}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:560px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin:8px 4px 14px}
+h1{font-size:32px;margin:0;letter-spacing:.3px}
+.date{color:var(--sub);font-size:13px;font-weight:600}
+.link{color:var(--tint);min-height:36px;padding:0 6px}
+.card{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:18px}
+.msg{color:var(--sub);text-align:center;padding:28px 16px;font-size:15px}
+#note{font-size:13px;color:var(--sub);margin:0 4px 10px}
+</style>
+<main>
+  <div id="note" hidden></div>
+  <section id="today">
+    <div class="head"><div><div class="date" id="dateLabel"></div><h1>今日</h1></div>
+      <div><button class="link" id="editBtn">编辑</button><button class="link" id="addBtn" aria-label="添加习惯" style="font-size:30px">＋</button></div></div>
+    <div id="progress"></div>
+    <div id="list"><div class="msg">载入中…</div></div>
+    <div class="foot"><button class="link" data-backup="export">备份记录</button><button class="link" data-backup="import">导入备份</button></div>
+    <p class="foot" id="tip" style="color:var(--sub);font-size:13px;margin:0 16px"></p>
+  </section>
+  <section id="cal" hidden></section>
+</main>
+
+<style>
+#progress .card{padding:14px 16px}
+.bar{height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--tint);transition:width .3s}
+.gh{display:flex;justify-content:space-between;align-items:center;margin:0 16px 6px;color:var(--sub);font-size:13px}
+.gh button{min-height:28px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:0 14px;min-height:52px;border-top:.5px solid var(--line)}
+.row:first-child{border-top:0}
+.row .main{flex:1;display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;min-width:0}
+.name{flex:1;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--sub);white-space:nowrap}
+.tick{width:28px;height:28px;border-radius:50%;border:2px solid var(--c);display:grid;place-items:center;flex:none;color:transparent;font-weight:700;font-size:16px;transition:background .2s}
+.on .tick{background:var(--c);color:#fff}
+.on .name{color:var(--sub)}
+.arrow{width:34px;height:40px;color:var(--tint)}
+.row .tickbtn{min-height:44px;display:grid;place-items:center}
+.row .txt{flex:1;min-width:0;overflow-wrap:anywhere;padding:8px 0}
+.row .txt small{display:block;font-size:13px;color:var(--sub);white-space:pre-wrap}
+.memo{min-width:40px;height:44px;font-size:14px;color:var(--tint);flex:none}
+.foot{text-align:center;font-size:14px}
+</style>
+
+<style>
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:12px}
+.seg button{flex:1;border-radius:7px;font-size:14px;min-height:30px}
+.seg button[aria-pressed=true]{background:var(--card);font-weight:600;box-shadow:0 1px 4px #0002}
+.pick{width:100%;background:var(--card);border:0;border-radius:12px;padding:11px 14px;margin-bottom:12px}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 0;font-weight:600}
+.nav button{width:44px;height:40px;color:var(--tint);font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:6px 10px 12px;text-align:center}
+.wd{font-size:12px;color:var(--sub)}
+.day{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;font-size:16px;width:100%;max-width:44px;margin:auto}
+.day i{position:absolute;inset:0;border-radius:50%;background:var(--c);z-index:0}
+.day span{position:relative}
+.day.full span{color:#fff;font-weight:600}
+.day.now{box-shadow:0 0 0 2px var(--fg) inset}
+.day.sel{outline:2px solid var(--tint);outline-offset:1px}
+.year{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:10px 12px 16px}
+.mini{text-align:left;min-width:0}
+.mini b{font-size:14px;display:block;margin-bottom:4px}
+.mini div{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.mini s{aspect-ratio:1;border-radius:50%;background:var(--fill);position:relative;overflow:hidden;text-decoration:none}
+.mini s.e{background:none}
+.mini s i{position:absolute;inset:0;background:var(--c)}
+.stats{display:flex;text-align:center;padding:12px 4px}
+.stats div{flex:1;font-size:13px;color:var(--sub)}
+.stats b{display:block;font-size:24px;color:var(--fg)}
+</style>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;padding:8px 0;font-size:11px;color:var(--sub)}
+.tabs button span{display:block;font-size:22px;line-height:1.2}
+.tabs button[aria-current=true]{color:var(--tint)}
+</style>
+<nav class="tabs"><button data-tab="today"><span>✓</span>今日</button><button data-tab="cal"><span>▦</span>日历</button></nav>
+
+<style>
+.veil{position:fixed;inset:0;background:#0006;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sheet label{display:block;font-size:13px;color:var(--sub);margin:12px 4px 4px}
+.sheet input,.sheet textarea{width:100%;border:0;border-radius:10px;background:var(--card);padding:11px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chips button{background:var(--card);border-radius:16px;padding:5px 12px;font-size:14px}
+.colors{display:flex;flex-wrap:wrap;gap:12px}
+.colors button{width:32px;height:32px;border-radius:50%;background:var(--c)}
+.colors button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}
+.danger{width:100%;background:var(--card);color:var(--red);border-radius:10px;padding:11px;margin-top:18px}
+</style>
+<div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script>
+const COLORS=['#007aff','#34c759','#ff9500','#ff2d55','#af52de','#5ac8fa','#ff3b30','#a2845e'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const color=c=>COLORS.includes(c)?c:COLORS[0];
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+
+let habits={},mode='loading',col=null,today=key(new Date());
+let S={tab:'today',view:'month',filter:'all',y:new Date().getFullYear(),m:new Date().getMonth(),sel:today,draft:null};
+let editing=false,folded=LS.get('folded',{});
+const pending={},chains={};
+
+const list=()=>Object.entries(habits).map(([id,h])=>({id,...h})).sort((a,b)=>a.order-b.order);
+function groups(){const g=new Map();for(const h of list()){const n=h.group||'未分组';if(!g.has(n))g.set(n,[]);g.get(n).push(h)}return g}
+const isDone=(h,k)=>!!(h.done&&h.done[k]);
+const canWrite=()=>mode==='cloud'||mode==='local';
+
+function note(t){$('note').textContent=t;$('note').hidden=!t}
+/* 写入：先更新界面，再按习惯逐个排队保存 */
+function save(id,data){
+  if(data)habits[id]=data;else delete habits[id];
+  render();
+  if(mode==='local'){if(!LS.set('habits',habits))note('浏览器不允许保存，关闭页面后记录会丢失。');return Promise.resolve()}
+  pending[id]=(pending[id]||0)+1;
+  return chains[id]=(chains[id]||Promise.resolve()).then(()=>data?col.doc(id).set(data):col.doc(id).delete())
+    .then(()=>note(''),()=>note('刚才的修改没有保存成功，请检查网络后重新打开页面。'))
+    .finally(()=>pending[id]--);
+}
+function toggle(id,k){
+  const h=habits[id];if(!h||!canWrite()||k>today)return;
+  const done={...h.done};if(done[k])delete done[k];else done[k]=1;
+  save(id,{...h,done});
+}
+
+function streak(h){
+  const d=new Date();if(!isDone(h,key(d)))d.setDate(d.getDate()-1);
+  let n=0;while(isDone(h,key(d))){n++;d.setDate(d.getDate()-1)}return n;
+}
+
+const noteOf=(h,k)=>(h.notes&&h.notes[k])||'';
+function row(h,k){
+  const on=isDone(h,k),t=noteOf(h,k),s=k===today?streak(h):0;
+  return `<div class="row${on?' on':''}" style="--c:${color(h.color)}"><button class="tickbtn" data-toggle="${esc(h.id)}" data-date="${k}" aria-pressed="${on}" aria-label="打卡 ${esc(h.name)}"><span class="tick">✓</span></button><button class="txt" style="text-align:left" data-memo="${esc(h.id)}" data-date="${k}"><span class="name">${esc(h.name)}</span>${t?`<small>${esc(t)}</small>`:''}</button><span class="meta">${s>1?`连续 ${s} 天`:''}</span><button class="memo" data-memo="${esc(h.id)}" data-date="${k}">${t?'改备注':'备注'}</button></div>`;
+}
+function renderToday(){
+  const now=new Date();
+  $('dateLabel').textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+  $('editBtn').textContent=editing?'完成':'编辑';
+  $('addBtn').disabled=$('editBtn').disabled=!canWrite();
+  if(mode==='loading')return;
+  $('tip').textContent=mode==='local'?'卸载（删除桌面图标）或清除网站数据后，记录会消失，建议每月备份一次。':'建议每月备份一次。如果改用独立版，删除桌面图标后记录会消失。';
+  const all=list(),n=all.filter(h=>isDone(h,today)).length;
+  $('progress').innerHTML=all.length?`<div class="card"><b>${n===all.length?'今天全部完成 🎉':`已完成 ${n} / ${all.length}`}</b><div class="bar"><i style="width:${n/all.length*100}%"></i></div></div>`:'';
+  if(!all.length){$('list').innerHTML='<div class="card msg">还没有打卡项目。<br>点右上角 ＋ 添加，可以一次添加多个。</div>';return}
+  let html='';
+  for(const [g,hs] of groups()){
+    const shut=folded[g]&&!editing;
+    html+=`<div class="gh"><button data-fold="${esc(g)}">${shut?'▸':'▾'} ${esc(g)}</button>${editing?`<button class="link" data-rename="${esc(g)}">重命名分组</button>`:`<span>${hs.filter(h=>isDone(h,today)).length}/${hs.length}</span>`}</div><div class="card"${shut?' hidden':''}>`;
+    hs.forEach((h,i)=>{
+      html+=editing
+       ?`<div class="row" style="--c:${color(h.color)}"><button class="main" data-edit="${esc(h.id)}"><span class="tick"></span><span class="name">${esc(h.name)}</span></button><button class="arrow" aria-label="上移" data-move="${esc(h.id)}" data-dir="-1"${i?'':' disabled'}>↑</button><button class="arrow" aria-label="下移" data-move="${esc(h.id)}" data-dir="1"${i<hs.length-1?'':' disabled'}>↓</button></div>`
+       :row(h,today);
+    });
+    html+='</div>';
+  }
+  $('list').innerHTML=html;
+}
+
+/* 某天的完成情况：0~1 */
+function ratio(k){
+  if(S.filter!=='all')return isDone(habits[S.filter],k)?1:0;
+  const hs=list().filter(h=>h.created<=k||isDone(h,k));
+  return hs.length?hs.filter(h=>isDone(h,k)).length/hs.length:0;
+}
+const fill=r=>r?`<i style="opacity:${r===1?1:.18+r*.4}"></i>`:'';
+
+function renderCal(){
+  if(S.filter!=='all'&&!habits[S.filter])S.filter='all';
+  const {y,m}=S,c=S.filter==='all'?'var(--tint)':color(habits[S.filter].color);
+  const days=(yy,mm)=>new Date(yy,mm+1,0).getDate();
+  const lead=(yy,mm)=>(new Date(yy,mm,1).getDay()+6)%7;
+  let html=`<div class="head"><h1>日历</h1><button class="link" data-goto="today">回到今天</button></div>
+  <div class="seg"><button data-view="month" aria-pressed="${S.view==='month'}">月</button><button data-view="year" aria-pressed="${S.view==='year'}">年</button></div>
+  <select class="pick" id="filter" aria-label="选择习惯"><option value="all">全部习惯</option>${[...groups()].map(([g,hs])=>`<optgroup label="${esc(g)}">${hs.map(h=>`<option value="${esc(h.id)}"${S.filter===h.id?' selected':''}>${esc(h.name)}</option>`).join('')}</optgroup>`).join('')}</select>
+  <div class="card" style="--c:${c}"><div class="nav"><button data-step="-1" aria-label="上一页">‹</button><span>${y}年${S.view==='month'?` ${m+1}月`:''}</span><button data-step="1" aria-label="下一页">›</button></div>`;
+  let checked=0,full=0,times=0;
+  const count=k=>{const r=ratio(k);if(r){checked++;if(r===1)full++}times+=list().filter(h=>(S.filter==='all'||h.id===S.filter)&&isDone(h,k)).length;return r};
+  if(S.view==='month'){
+    html+='<div class="grid">'+[...'一二三四五六日'].map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(lead(y,m));
+    for(let d=1;d<=days(y,m);d++){
+      const k=y+'-'+pad(m+1)+'-'+pad(d),r=count(k);
+      html+=`<button class="day${r===1?' full':''}${k===today?' now':''}${k===S.sel?' sel':''}" data-day="${k}"${k>today?' disabled':''} aria-label="${k}，完成 ${Math.round(r*100)}%">${fill(r)}<span>${d}</span></button>`;
+    }
+    html+='</div>';
+  }else{
+    html+='<div class="year">';
+    for(let mm=0;mm<12;mm++){
+      html+=`<button class="mini" data-month="${mm}"><b>${mm+1}月</b><div>${'<s class="e"></s>'.repeat(lead(y,mm))}`;
+      for(let d=1;d<=days(y,mm);d++)html+=`<s>${fill(count(y+'-'+pad(mm+1)+'-'+pad(d)))}</s>`;
+      html+='</div></button>';
+    }
+    html+='</div>';
+  }
+  const span=S.view==='month'?'本月':'全年';
+  html+=`</div><div class="card stats"><div><b>${checked}</b>${span}打卡天数</div>${S.filter==='all'?`<div><b>${full}</b>全部完成天数</div><div><b>${times}</b>完成次数</div>`:`<div><b>${streak(habits[S.filter])}</b>当前连续天数</div>`}</div>`;
+  if(S.view==='month'&&S.sel.startsWith(y+'-'+pad(m+1))){
+    const hs=list().filter(h=>S.filter==='all'||h.id===S.filter);
+    if(hs.length)html+=`<div class="gh"><span>${+S.sel.slice(5,7)}月${+S.sel.slice(8)}日</span></div><div class="card">${hs.map(h=>row(h,S.sel)).join('')}</div>`;
+  }
+  if(S.filter!=='all'){
+    const h=habits[S.filter],pre=S.view==='month'?y+'-'+pad(m+1):y+'-';
+    const ks=Object.keys(h.notes||{}).filter(k=>k.startsWith(pre)&&h.notes[k]).sort().reverse();
+    html+=`<div class="gh"><span>${span}备注</span></div><div class="card">${ks.length?ks.map(k=>`<button class="row" data-memo="${esc(S.filter)}" data-date="${esc(k)}"><span class="txt"><small>${esc(k)}</small>${esc(h.notes[k])}</span></button>`).join(''):'<div class="msg">还没有备注</div>'}</div>`;
+  }
+  $('cal').innerHTML=html;
+}
+
+function render(){
+  for(const t of ['today','cal'])$(t).hidden=S.tab!==t;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===S.tab));
+  if(S.tab==='today')renderToday();else renderCal();
+}
+
+/* 弹窗：d = {type:'add'|'edit'|'rename', ...} */
+function openSheet(d){S.draft=d;drawSheet()}
+function closeSheet(){S.draft=null;$('veil').hidden=true}
+function drawSheet(){
+  const d=S.draft;$('veil').hidden=!d;if(!d)return;
+  const title={add:'添加习惯',edit:'编辑习惯',rename:'重命名分组',memo:'备注',export:'备份记录',import:'导入备份'}[d.type];
+  let html=`<header><button class="link" data-close>取消</button><b>${title}</b><button class="link" data-save><b>保存</b></button></header>`;
+  if(d.type==='memo')html+=`<label for="fText">${esc(habits[d.id]?.name||'')} · ${esc(d.date)}</label><textarea id="fText" data-f="text" rows="5" maxlength="500" placeholder="今天做了什么？">${esc(d.text)}</textarea>`;
+  else if(d.type==='export')html=`<header><button class="link" data-close>关闭</button><b>${title}</b><button class="link" data-copy><b>复制</b></button></header><label for="fData">把下面的文字全部复制，粘贴到「备忘录」里保存。建议每月备份一次，独立版卸载后记录会消失</label><textarea id="fData" rows="8" readonly>${esc(d.text)}</textarea>`;
+  else if(d.type==='import')html=`<header><button class="link" data-close>取消</button><b>${title}</b><button class="link" data-save><b>导入</b></button></header><label for="fText">粘贴备份文字（会和现有记录合并）</label><textarea id="fText" data-f="text" rows="8">${esc(d.text)}</textarea><label id="fErr" role="alert"></label>`;
+  else if(d.type==='rename')html+=`<label for="fGroup">分组名称</label><input id="fGroup" data-f="group" maxlength="20" value="${esc(d.group)}">`;
+  else{
+    html+=d.type==='add'
+      ?`<label for="fName">名称（一行一个，可一次添加很多）</label><textarea id="fName" data-f="name" rows="5" placeholder="喝水&#10;背单词&#10;运动">${esc(d.name)}</textarea>`
+      :`<label for="fName">名称</label><input id="fName" data-f="name" maxlength="40" value="${esc(d.name)}">`;
+    const gs=[...groups().keys()].filter(g=>g!=='未分组');
+    html+=`<label for="fGroup">分组（可不填，或输入新分组）</label><input id="fGroup" data-f="group" maxlength="20" value="${esc(d.group)}" placeholder="例如：健康、学习"><div class="chips">${gs.map(g=>`<button data-chip="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+    <label>颜色</label><div class="colors">${COLORS.map(c=>`<button style="--c:${c}" data-color="${c}" aria-label="颜色 ${c}" aria-pressed="${d.color===c}"></button>`).join('')}</div>`;
+    if(d.type==='edit')html+=`<button class="danger" data-del>${d.confirm?'再点一次确认删除（打卡记录一并删除）':'删除习惯'}</button>`;
+  }
+  $('sheet').innerHTML=html;
+}
+async function submit(){
+  const d=S.draft;
+  if(d.type==='memo'){
+    const h=habits[d.id];closeSheet();if(!h||!canWrite())return;
+    const notes={...h.notes},done={...h.done},t=d.text.trim();
+    if(t){notes[d.date]=t;done[d.date]=1}else delete notes[d.date];
+    save(d.id,{...h,notes,done});return;
+  }
+  if(d.type==='import'){
+    let items;
+    try{items=Object.entries(JSON.parse(d.text).habits).filter(([id,h])=>/^h[a-z0-9]+$/.test(id)&&h&&typeof h.name==='string');if(!items.length)throw 0}
+    catch{$('fErr').textContent='这段文字不是有效的备份，请完整复制后再试。';return}
+    closeSheet();
+    for(const [id,h] of items){
+      const old=habits[id]||{};
+      await save(id,{name:h.name.slice(0,40),group:String(h.group||''),color:color(h.color),order:Number(h.order)||0,created:String(h.created||today),done:{...h.done,...old.done},notes:{...h.notes,...old.notes}});
+    }
+    return;
+  }
+  const group=d.group.trim();
+  if(d.type==='rename'){
+    closeSheet();
+    for(const h of list().filter(h=>(h.group||'未分组')===d.old)){const {id,...data}=h;await save(id,{...data,group})}
+    return;
+  }
+  const names=d.name.split('\n').map(s=>s.trim().slice(0,40)).filter(Boolean);
+  if(!names.length){$('fName').focus();return}
+  closeSheet();
+  if(d.type==='edit'){const h=habits[d.id];if(h)save(d.id,{...h,name:names[0],group,color:d.color});return}
+  let order=Math.max(0,...list().map(h=>h.order));
+  for(const name of names){
+    const id='h'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    await save(id,{name,group,color:d.color,order:++order,created:today,done:{}});
+  }
+}
+
+document.addEventListener('click',e=>{
+  if(e.target===$('veil'))return closeSheet();
+  const b=e.target.closest('button');if(!b)return;const a=b.dataset;
+  if(a.tab){S.tab=a.tab;editing=false;render();scrollTo(0,0)}
+  else if(b.id==='addBtn')openSheet({type:'add',name:'',group:'',color:COLORS[0]});
+  else if(b.id==='editBtn'){editing=!editing;render()}
+  else if(a.toggle)toggle(a.toggle,a.date||today);
+  else if(a.memo){const h=habits[a.memo];if(h&&a.date<=today)openSheet({type:'memo',id:a.memo,date:a.date,text:noteOf(h,a.date)})}
+  else if(a.backup){if(canWrite())openSheet({type:a.backup,text:a.backup==='export'?JSON.stringify({habits}):''})}
+  else if(a.copy!==undefined){const t=$('fData');t.select();navigator.clipboard?.writeText(t.value).then(()=>b.textContent='已复制',()=>b.textContent='请长按复制')}
+  else if(a.fold!==undefined){folded[a.fold]=!folded[a.fold];LS.set('folded',folded);render()}
+  else if(a.rename!==undefined)openSheet({type:'rename',old:a.rename,group:a.rename==='未分组'?'':a.rename});
+  else if(a.edit){const h=habits[a.edit];openSheet({type:'edit',id:a.edit,name:h.name,group:h.group,color:color(h.color)})}
+  else if(a.move){
+    const g=[...groups().values()].find(hs=>hs.some(h=>h.id===a.move)),i=g.findIndex(h=>h.id===a.move),o=g[i+ +a.dir];
+    if(o){const x=habits[a.move],y=habits[o.id],xo=x.order;save(a.move,{...x,order:y.order});save(o.id,{...y,order:xo})}
+  }
+  else if(a.view){S.view=a.view;render()}
+  else if(a.step){if(S.view==='year')S.y+=+a.step;else{const d=new Date(S.y,S.m+ +a.step,1);S.y=d.getFullYear();S.m=d.getMonth()}render()}
+  else if(a.goto){const d=new Date();S.y=d.getFullYear();S.m=d.getMonth();S.sel=today;render()}
+  else if(a.month!==undefined){S.m=+a.month;S.view='month';render();scrollTo(0,0)}
+  else if(a.day){S.sel=a.day;render()}
+  else if(a.close!==undefined)closeSheet();
+  else if(a.save!==undefined)submit();
+  else if(a.chip!==undefined){S.draft.group=a.chip;$('fGroup').value=a.chip}
+  else if(a.color){S.draft.color=a.color;drawSheet()}
+  else if(a.del!==undefined){
+    if(!S.draft.confirm){S.draft.confirm=true;drawSheet()}
+    else{const id=S.draft.id;closeSheet();save(id,null)}
+  }
+});
+document.addEventListener('input',e=>{if(S.draft&&e.target.dataset.f)S.draft[e.target.dataset.f]=e.target.value});
+document.addEventListener('change',e=>{if(e.target.id==='filter'){S.filter=e.target.value;render()}});
+
+/* 零点自动换日 */
+function tick(){
+  const k=key(new Date());if(k===today)return;
+  if(S.sel===today){S.sel=k;S.y=+k.slice(0,4);S.m=+k.slice(5,7)-1}
+  today=k;render();
+}
+setInterval(tick,1000);
+document.addEventListener('visibilitychange',tick);
+addEventListener('pageshow',tick);
+
+window.claude?.hot?.snapshot(()=>S);
+function restore(d){if(d&&d.tab){S={...S,...d};render();drawSheet()}}
+if(window.claude?.hot?.ready)window.claude.hot.ready(restore);else restore(window.claude?.hot?.data);
+
+function useLocal(){
+  mode='local';habits=LS.get('habits',{});
+  note('当前为本机模式：记录只保存在这个浏览器里。');render();
+}
+async function start(){
+  render();
+  if(!window.claude?.use){useLocal();note('');return}
+  const timer=setTimeout(()=>{if(mode==='loading')note('连接较慢，请稍候；一直没有反应请确认已登录并重新打开。')},10000);
+  try{
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    const uid=db&&user?await user.id():null;
+    if(!uid){clearTimeout(timer);return useLocal()}
+    col=db.collection('data/users/'+uid);
+    col.onSnapshot(snap=>{
+      if(mode==='loading'&&snap.metadata?.fromCache)return;
+      clearTimeout(timer);
+      const next={};
+      for(const d of snap.docs)next[d.id]={...d.data()};
+      for(const id in pending)if(pending[id]){if(habits[id])next[id]=habits[id];else delete next[id]}
+      habits=next;
+      if(mode==='loading'){mode='cloud';note('')}
+      render();
+    },()=>{clearTimeout(timer);note('读取记录失败，请检查网络后重新打开页面。')});
+  }catch{clearTimeout(timer);note('读取记录失败，请检查网络后重新打开页面。')}
+}
+start();
+</script>
+</body>
+</html>
